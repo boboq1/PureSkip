@@ -17,9 +17,9 @@ class AdSkipAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val SPLASH_WINDOW_TIMEOUT_MS = 8000L
-        private const val CLICK_COOLDOWN_MS = 1000L
-        private const val SCAN_THROTTLE_MS = 100L
-        private const val MAX_NODES_PER_SCAN = 500
+        private const val CLICK_COOLDOWN_MS = 600L
+        private const val SCAN_THROTTLE_MS = 80L
+        private const val MAX_NODES_PER_SCAN = 800
     }
 
     private var activePackage: String = ""
@@ -65,20 +65,8 @@ class AdSkipAccessibilityService : AccessibilityService() {
 
         lastScanTimeMs = now
 
-        var skipNode: AccessibilityNodeInfo? = rootInActiveWindow?.let { findSkipNode(it) }
-        if (skipNode == null) {
-            val winList = windows
-            if (winList != null) {
-                for (i in winList.indices.reversed()) {
-                    val winRoot = winList[i].root ?: continue
-                    skipNode = findSkipNode(winRoot)
-                    if (skipNode != null) break
-                }
-            }
-        }
-        if (skipNode == null) return
-
-        val clicked = performNodeClickOrTap(skipNode)
+        val skipNode = findSkipInAllWindows() ?: return
+        val clicked = tapCenterOrActionClick(skipNode)
         if (clicked) {
             lastClickTimeMs = SystemClock.elapsedRealtime()
             PrivacyPrefs.incrementSkipCount(this)
@@ -104,7 +92,48 @@ class AdSkipAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun findSkipNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    private fun findSkipInAllWindows(): AccessibilityNodeInfo? {
+        val roots = mutableListOf<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { roots.add(it) }
+        val winList = windows
+        if (winList != null) {
+            for (i in winList.indices.reversed()) {
+                val r = winList[i].root ?: continue
+                if (r !in roots) roots.add(r)
+            }
+        }
+
+        for (root in roots) {
+            quickFindSkipNode(root)?.let { return it }
+        }
+        for (root in roots) {
+            bfsFindSkipNode(root)?.let { return it }
+        }
+        return null
+    }
+
+    private fun quickFindSkipNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val candidates = mutableListOf<AccessibilityNodeInfo>()
+        root.findAccessibilityNodeInfosByText("跳过")?.let { candidates.addAll(it) }
+        root.findAccessibilityNodeInfosByText("skip")?.let { candidates.addAll(it) }
+
+        val rect = Rect()
+        for (node in candidates) {
+            val className = node.className?.toString().orEmpty()
+            if (node.isPassword || className.contains("EditText", ignoreCase = true)) continue
+            if (!node.isVisibleToUser) continue
+
+            val matched = SkipRuleEngine.isSkipText(node.text).matched ||
+                SkipRuleEngine.isSkipText(node.contentDescription).matched
+            if (!matched) continue
+
+            node.getBoundsInScreen(rect)
+            if (isValidScreenRect(rect)) return node
+        }
+        return null
+    }
+
+    private fun bfsFindSkipNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
         var visited = 0
@@ -120,22 +149,13 @@ class AdSkipAccessibilityService : AccessibilityService() {
             }
 
             if (node.isVisibleToUser) {
-                val textMatch = SkipRuleEngine.isSkipText(node.text)
-                val descMatch = if (!textMatch.matched) {
-                    SkipRuleEngine.isSkipText(node.contentDescription)
-                } else {
-                    textMatch
-                }
+                val matched = SkipRuleEngine.isSkipText(node.text).matched ||
+                    SkipRuleEngine.isSkipText(node.contentDescription).matched ||
+                    SkipRuleEngine.isSkipViewId(node.viewIdResourceName)
 
-                if (descMatch.matched) {
+                if (matched) {
                     node.getBoundsInScreen(rect)
-                    if (SkipRuleEngine.isValidButtonBounds(
-                            rect.width(),
-                            rect.height(),
-                            screenWidth,
-                            screenHeight
-                        )
-                    ) {
+                    if (isValidScreenRect(rect)) {
                         return node
                     }
                 }
@@ -150,7 +170,33 @@ class AdSkipAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun performNodeClickOrTap(node: AccessibilityNodeInfo): Boolean {
+    private fun isValidScreenRect(rect: Rect): Boolean {
+        if (rect.isEmpty) return false
+        if (rect.centerX() <= 0 || rect.centerX() >= screenWidth) return false
+        if (rect.centerY() <= 0 || rect.centerY() >= screenHeight) return false
+        return SkipRuleEngine.isValidButtonBounds(
+            rect.width(),
+            rect.height(),
+            screenWidth,
+            screenHeight
+        )
+    }
+
+    private fun tapCenterOrActionClick(node: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        if (!rect.isEmpty && rect.centerX() in 1 until screenWidth && rect.centerY() in 1 until screenHeight) {
+            val path = Path().apply {
+                moveTo(rect.centerX().toFloat(), rect.centerY().toFloat())
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+                .build()
+            if (dispatchGesture(gesture, null, null)) {
+                return true
+            }
+        }
+
         var current: AccessibilityNodeInfo? = node
         for (depth in 0..3) {
             if (current == null) break
@@ -159,17 +205,6 @@ class AdSkipAccessibilityService : AccessibilityService() {
             }
             current = current.parent
         }
-
-        val rect = Rect()
-        node.getBoundsInScreen(rect)
-        if (rect.isEmpty) return false
-
-        val path = Path().apply {
-            moveTo(rect.centerX().toFloat(), rect.centerY().toFloat())
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
-            .build()
-        return dispatchGesture(gesture, null, null)
+        return false
     }
 }

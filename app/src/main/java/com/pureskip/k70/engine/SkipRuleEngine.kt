@@ -47,6 +47,21 @@ object SkipRuleEngine {
         return SkipMatchResult(false)
     }
 
+    fun isSkipViewId(viewId: String?): Boolean {
+        if (viewId.isNullOrBlank()) return false
+        val idName = viewId.substringAfterLast('/').lowercase()
+        if (idName.contains("login") || idName.contains("guide") || idName.contains("update")) {
+            return false
+        }
+        return idName == "skip" ||
+            idName.endsWith("_skip") ||
+            idName.startsWith("skip_") ||
+            idName.contains("splash_skip") ||
+            idName.contains("ad_skip") ||
+            idName.contains("skip_btn") ||
+            idName.contains("skip_view")
+    }
+
     fun isValidButtonBounds(
         width: Int,
         height: Int,
