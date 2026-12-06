@@ -1,4 +1,4 @@
-package com.pureskip.k70
+﻿package com.pureskip.k70
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -135,12 +135,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showWhitelistDialog() {
-        val current = PrivacyPrefs.getUserWhitelist(this).sorted().joinToString("
-")
+        val current = PrivacyPrefs.getUserWhitelist(this).sorted().joinToString("\n")
         val editText = EditText(this).apply {
             setText(current)
-            hint = "每行输入一个应用包名，例如：
-com.tencent.mm"
+            hint = "每行输入一个应用包名，例如：\ncom.tencent.mm"
             setPadding(48, 32, 48, 32)
         }
         AlertDialog.Builder(this)
