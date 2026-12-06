@@ -3,9 +3,6 @@ package com.pureskip.k70.util
 import android.content.Context
 import android.content.SharedPreferences
 
-/**
- * 纯本地配置存储，绝不上传或共享任何数据。
- */
 object PrivacyPrefs {
     private const val PREF_NAME = "pureskip_local_prefs"
     private const val KEY_ENABLED = "skip_enabled"
@@ -13,6 +10,7 @@ object PrivacyPrefs {
     private const val KEY_SKIP_COUNT = "skip_count"
     private const val KEY_KEEP_ALIVE = "keep_alive_fgs"
     private const val KEY_WHITELIST = "whitelist_packages"
+    private const val KEY_USER_RULES = "user_custom_rules_json"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -57,5 +55,12 @@ object PrivacyPrefs {
 
     fun setUserWhitelist(context: Context, packages: Set<String>) {
         prefs(context).edit().putStringSet(KEY_WHITELIST, packages).apply()
+    }
+
+    fun getUserRulesJson(context: Context): String =
+        prefs(context).getString(KEY_USER_RULES, "") ?: ""
+
+    fun setUserRulesJson(context: Context, json: String) {
+        prefs(context).edit().putString(KEY_USER_RULES, json).apply()
     }
 }

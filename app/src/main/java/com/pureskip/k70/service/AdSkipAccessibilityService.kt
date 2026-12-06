@@ -1,4 +1,4 @@
-﻿package com.pureskip.k70.service
+package com.pureskip.k70.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -10,20 +10,19 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.pureskip.k70.engine.CustomRuleEngine
+import com.pureskip.k70.engine.RuleExecutionMatch
 import com.pureskip.k70.engine.SkipRuleEngine
 import com.pureskip.k70.util.PrivacyPrefs
 
 class AdSkipAccessibilityService : AccessibilityService() {
 
     companion object {
-        private const val SPLASH_WINDOW_TIMEOUT_MS = 8000L
         private const val CLICK_COOLDOWN_MS = 600L
-        private const val SCAN_THROTTLE_MS = 80L
+        private const val SCAN_THROTTLE_MS = 50L
         private const val MAX_NODES_PER_SCAN = 800
     }
 
-    private var activePackage: String = ""
-    private var packageEnterTimeMs: Long = 0L
     private var lastClickTimeMs: Long = 0L
     private var lastScanTimeMs: Long = 0L
 
@@ -33,6 +32,7 @@ class AdSkipAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         updateScreenMetrics()
+        CustomRuleEngine.init(this)
         if (PrivacyPrefs.isKeepAliveEnabled(this)) {
             KeepAliveForegroundService.start(this)
         }
@@ -43,31 +43,41 @@ class AdSkipAccessibilityService : AccessibilityService() {
         if (!PrivacyPrefs.isSkipEnabled(this)) return
 
         val pkg = event.packageName?.toString() ?: return
-        val now = SystemClock.elapsedRealtime()
-
-        if (pkg in SkipRuleEngine.SYSTEM_IGNORED_PACKAGES) {
-            if (pkg == "com.miui.home" || pkg == "com.android.launcher") {
-                activePackage = ""
-                packageEnterTimeMs = 0L
-            }
-            return
-        }
+        if (pkg in SkipRuleEngine.SYSTEM_IGNORED_PACKAGES) return
         if (pkg in PrivacyPrefs.getUserWhitelist(this)) return
 
-        if (pkg != activePackage) {
-            activePackage = pkg
-            packageEnterTimeMs = now
-        }
-
-        if (now - packageEnterTimeMs > SPLASH_WINDOW_TIMEOUT_MS) return
+        val now = SystemClock.elapsedRealtime()
         if (now - lastClickTimeMs < CLICK_COOLDOWN_MS) return
         if (now - lastScanTimeMs < SCAN_THROTTLE_MS) return
 
         lastScanTimeMs = now
 
-        val skipNode = findSkipInAllWindows() ?: return
-        val clicked = tapCenterOrActionClick(skipNode)
-        if (clicked) {
+        val roots = collectWindowRoots()
+        if (roots.isEmpty()) return
+
+        // 1. 优先匹配内置/导入的李跳跳广告规则（按包名哈希精准匹配）
+        CustomRuleEngine.init(this)
+        when (val ruleMatch = CustomRuleEngine.match(pkg, roots)) {
+            is RuleExecutionMatch.GlobalBack -> {
+                if (performGlobalAction(GLOBAL_ACTION_BACK)) {
+                    lastClickTimeMs = SystemClock.elapsedRealtime()
+                    PrivacyPrefs.incrementSkipCount(this)
+                }
+                return
+            }
+            is RuleExecutionMatch.TapNode -> {
+                if (tapCenterOrActionClick(ruleMatch.node)) {
+                    lastClickTimeMs = SystemClock.elapsedRealtime()
+                    PrivacyPrefs.incrementSkipCount(this)
+                }
+                return
+            }
+            null -> Unit
+        }
+
+        // 2. 回退到通用“跳过”按钮快速识别（四角区域防误触）
+        val skipNode = findSkipInRoots(roots) ?: return
+        if (tapCenterOrActionClick(skipNode)) {
             lastClickTimeMs = SystemClock.elapsedRealtime()
             PrivacyPrefs.incrementSkipCount(this)
         }
@@ -92,7 +102,7 @@ class AdSkipAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun findSkipInAllWindows(): AccessibilityNodeInfo? {
+    private fun collectWindowRoots(): List<AccessibilityNodeInfo> {
         val roots = mutableListOf<AccessibilityNodeInfo>()
         rootInActiveWindow?.let { roots.add(it) }
         val winList = windows
@@ -102,7 +112,10 @@ class AdSkipAccessibilityService : AccessibilityService() {
                 if (r !in roots) roots.add(r)
             }
         }
+        return roots
+    }
 
+    private fun findSkipInRoots(roots: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
         for (root in roots) {
             quickFindSkipNode(root)?.let { return it }
         }
@@ -128,7 +141,7 @@ class AdSkipAccessibilityService : AccessibilityService() {
             if (!matched) continue
 
             node.getBoundsInScreen(rect)
-            if (isValidScreenRect(rect)) return node
+            if (isValidSplashButtonRect(rect)) return node
         }
         return null
     }
@@ -155,7 +168,7 @@ class AdSkipAccessibilityService : AccessibilityService() {
 
                 if (matched) {
                     node.getBoundsInScreen(rect)
-                    if (isValidScreenRect(rect)) {
+                    if (isValidSplashButtonRect(rect)) {
                         return node
                     }
                 }
@@ -170,10 +183,13 @@ class AdSkipAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun isValidScreenRect(rect: Rect): Boolean {
+    private fun isValidSplashButtonRect(rect: Rect): Boolean {
         if (rect.isEmpty) return false
-        if (rect.centerX() <= 0 || rect.centerX() >= screenWidth) return false
-        if (rect.centerY() <= 0 || rect.centerY() >= screenHeight) return false
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        if (cx <= 0 || cx >= screenWidth || cy <= 0 || cy >= screenHeight) return false
+        val inCornerBand = cy <= screenHeight * 0.25f || cy >= screenHeight * 0.75f
+        if (!inCornerBand) return false
         return SkipRuleEngine.isValidButtonBounds(
             rect.width(),
             rect.height(),

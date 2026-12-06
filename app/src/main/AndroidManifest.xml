@@ -3,7 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 严格隐私声明：故意不申请 INTERNET / ACCESS_NETWORK_STATE / READ_PHONE_STATE / QUERY_ALL_PACKAGES 等任何联网或数据读取权限 -->
-    <!-- 仅申请后台保活与开机自启所需权限 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

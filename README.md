@@ -1,24 +1,9 @@
 # 纯净跳过 (PureSkip) · Redmi K70 (HyperOS 3.0.307.0) 专属离线开屏广告跳过工具
 
-参考“李跳跳”无障碍自动跳过原理，专为 **Redmi K70 · HyperOS 3.0.307.0 (Android 16 / API 36)** 适配，**严格禁止任何信息收集**。
+参考“李跳跳”与开源项目 GKD 机制，专为 **Redmi K70 · HyperOS 3.0.307.0 (Android 16 / API 36)** 适配，**严格禁止任何信息收集**。
 
-## 隐私与安全设计
+## 规则与能力
 
-1. **物理级断网**：`AndroidManifest.xml` 中**未声明** `INTERNET`、`ACCESS_NETWORK_STATE`、`QUERY_ALL_PACKAGES` 等任何联网或读取应用列表的权限。
-2. **零第三方 SDK**：仅依赖 Google 官方 AndroidX 与 Material3 库，无统计、无埋点、无广告 SDK。
-3. **输入与密码隔离**：`AdSkipAccessibilityService` 显式跳过所有 `EditText` 及 `isPassword` 节点，且**仅在冷启动/切换进入新应用的前 6 秒内**扫描界面，超时即休眠。
-4. **本地计数可选**：跳过次数仅存储在应用私有 `SharedPreferences` 中，随时可关闭或清零。
-
-## 零环境云端自动打包（GitHub Actions，无需电脑装 Android Studio）
-
-压缩包内已内置 `.github/workflows/build.yml`：
-1. 在 GitHub 新建一个仓库（公开或私有均可）。
-2. 将压缩包解压后的所有文件（**注意保留隐藏目录 `.github/workflows/build.yml`**）上传到仓库根目录。
-3. 推送到 `main` / `master` 分支（或在仓库 **Actions** 页面手动点击 **Run workflow**）。
-4. 等待约 1~2 分钟构建完成，在本次构建详情页面底部的 **Artifacts** 中下载 `PureSkip-RedmiK70-debug` 压缩包，解压得到 `app-debug.apk` 发送到 Redmi K70 安装即可。
-
-## 安装后初始化（HyperOS 3.0.307.0）
-
-1. 打开 **纯净跳过**，点击 **0. 解除受限设置**，在系统应用信息右上角三点点击 **允许受限设置**。
-2. 返回开启 **无障碍服务**。
-3. 开启 **前台常驻通知保活**、省电策略设为 **无限制**、开启 **自启动**，并在最近任务界面长按卡片 **加锁**。
+- **内置 77 组李跳跳广告规则**（筛选自 `743859910/LiTiaoTiao_Custom_Rules` 的广告关闭与跳过规则，剔除了非广告类的系统权限/更新弹窗规则，严格遵循“仅用于关闭广告”）。
+- **兼容李跳跳自定义规则导入**：支持按 `packageName.hashCode()` 索引的 `popup_rules` JSON 导入。
+- **全树快查 + 坐标手势点击**：优先使用 `findAccessibilityNodeInfosByText` 与 `dispatchGesture` 点击中心坐标，解决微博等仅监听触摸事件的开屏广告。

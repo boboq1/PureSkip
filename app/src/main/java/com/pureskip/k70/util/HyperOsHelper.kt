@@ -9,9 +9,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 
-/**
- * Redmi K70 / 小米 HyperOS 3.0 (Android 16) 后台保活与权限跳转辅助工具。
- */
 object HyperOsHelper {
 
     fun isXiaomiDevice(): Boolean {
@@ -37,11 +34,6 @@ object HyperOsHelper {
         }
     }
 
-    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
-        return pm.isIgnoringBatteryOptimizations(context.packageName)
-    }
-
     fun openAccessibilitySettings(context: Context) {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -64,7 +56,6 @@ object HyperOsHelper {
                 context.startActivity(miuiIntent)
                 return
             } catch (_: Exception) {
-                // HyperOS 3 部分版本若包路径变更，回退到标准电池优化设置
             }
         }
         try {
@@ -99,7 +90,6 @@ object HyperOsHelper {
                     context.startActivity(intent)
                     return
                 } catch (_: Exception) {
-                    // 尝试下一个或回退
                 }
             }
         }

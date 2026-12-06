@@ -12,7 +12,6 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <!-- 标题栏 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -51,7 +50,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 服务状态卡片 -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -85,7 +83,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="本地已跳过开屏广告：0 次"
+                    android:text="本地已跳过广告：0 次"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -94,7 +92,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="零联网权限 · 零数据上传 · 仅在应用冷启动前 6 秒检测跳过按钮"
+                    android:text="零联网权限 · 已内置 77 组李跳跳广告规则 · 仅本地运行"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -108,7 +106,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Redmi K70 / HyperOS 3.0.307.0 后台常驻保活卡片 -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -187,7 +184,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 本地设置与白名单 -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -207,7 +203,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="功能与隐私控制"
+                    android:text="规则、功能与隐私控制"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -218,7 +214,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:checked="true"
-                    android:text="启用自动跳过开屏广告" />
+                    android:text="启用自动跳过广告" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchCountEnabled"
@@ -226,6 +222,15 @@
                     android:layout_height="wrap_content"
                     android:checked="true"
                     android:text="本地记录跳过次数（仅存本机）" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnImportRules"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="导入额外李跳跳规则（JSON）"
+                    app:cornerRadius="10dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnWhitelist"
@@ -245,7 +250,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 隐私承诺说明 -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

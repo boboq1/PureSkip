@@ -1,4 +1,4 @@
-﻿package com.pureskip.k70
+package com.pureskip.k70
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -14,6 +14,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.pureskip.k70.databinding.ActivityMainBinding
+import com.pureskip.k70.engine.CustomRuleEngine
 import com.pureskip.k70.service.AdSkipAccessibilityService
 import com.pureskip.k70.service.KeepAliveForegroundService
 import com.pureskip.k70.util.HyperOsHelper
@@ -87,6 +88,10 @@ class MainActivity : AppCompatActivity() {
             PrivacyPrefs.setCountEnabled(this, isChecked)
         }
 
+        binding.btnImportRules.setOnClickListener {
+            showImportRulesDialog()
+        }
+
         binding.btnResetCount.setOnClickListener {
             PrivacyPrefs.resetSkipCount(this)
             refreshUi()
@@ -119,7 +124,7 @@ class MainActivity : AppCompatActivity() {
             binding.btnAccessibility.text = "前往开启无障碍服务"
         }
 
-        binding.tvSkipCount.text = "本地已跳过开屏广告：${PrivacyPrefs.getSkipCount(this)} 次"
+        binding.tvSkipCount.text = "本地已跳过广告：${PrivacyPrefs.getSkipCount(this)} 次"
         binding.switchEnabled.isChecked = PrivacyPrefs.isSkipEnabled(this)
         binding.switchCountEnabled.isChecked = PrivacyPrefs.isCountEnabled(this)
     }
@@ -132,6 +137,37 @@ class MainActivity : AppCompatActivity() {
         return enabledServices.any {
             it.id == targetId || it.id == shortTargetId || it.id.endsWith(AdSkipAccessibilityService::class.java.simpleName)
         }
+    }
+
+    private fun showImportRulesDialog() {
+        val editText = EditText(this).apply {
+            setText(PrivacyPrefs.getUserRulesJson(this@MainActivity))
+            hint = "粘贴李跳跳自定义规则 JSON 数组，如 [{\"12345\":\"...\"}]"
+            maxLines = 8
+            setPadding(48, 32, 48, 32)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("导入额外李跳跳规则")
+            .setMessage("已内置 77 组广告关闭规则；你也可以在此追加粘贴自定义规则 JSON（仅存本地）：")
+            .setView(editText)
+            .setPositiveButton("保存并生效") { _, _ ->
+                val raw = editText.text.toString().trim()
+                if (raw.isEmpty()) {
+                    PrivacyPrefs.setUserRulesJson(this, "")
+                    CustomRuleEngine.init(this, forceReload = true)
+                    Toast.makeText(this, "已清空额外规则，保留内置规则", Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        PrivacyPrefs.setUserRulesJson(this, raw)
+                        CustomRuleEngine.init(this, forceReload = true)
+                        Toast.makeText(this, "规则导入成功", Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "JSON 格式不正确，未保存", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun showWhitelistDialog() {

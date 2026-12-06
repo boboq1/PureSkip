@@ -14,10 +14,6 @@ import com.pureskip.k70.MainActivity
 import com.pureskip.k70.R
 import com.pureskip.k70.util.PrivacyPrefs
 
-/**
- * 轻量级前台保活服务：在 HyperOS 3.0 (Android 16) 上通过低干扰常驻通知提升进程存活率。
- * 不执行任何后台网络、定位或统计任务。
- */
 class KeepAliveForegroundService : Service() {
 
     companion object {
@@ -35,7 +31,6 @@ class KeepAliveForegroundService : Service() {
                 }
                 true
             } catch (_: Throwable) {
-                // Android 15/16 在未授予忽略电池优化时从后台拉起前台服务可能抛出 ForegroundServiceStartNotAllowedException
                 false
             }
         }
@@ -85,7 +80,7 @@ class KeepAliveForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield_skip)
             .setContentTitle("纯净跳过运行中")
-            .setContentText("仅本地拦截开屏广告 · 无任何信息收集")
+            .setContentText("仅本地拦截广告 · 无任何信息收集")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setSilent(true)

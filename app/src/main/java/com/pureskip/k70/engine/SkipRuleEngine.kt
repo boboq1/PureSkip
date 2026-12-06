@@ -1,4 +1,4 @@
-﻿package com.pureskip.k70.engine
+package com.pureskip.k70.engine
 
 object SkipRuleEngine {
 
