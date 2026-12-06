@@ -11,8 +11,8 @@ android {
         applicationId = "com.pureskip.k70"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0-hyperos3"
+        versionCode = 4
+        versionName = "1.3.0-hyperos3"
     }
 
     buildTypes {

@@ -8,10 +8,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * 兼容李跳跳自定义规则格式（仅保留广告跳过/关闭类规则）：
- * 按 packageName.hashCode().toString() 建立索引，本地离线匹配。
- */
 object CustomRuleEngine {
 
     private const val MAX_COLLECTED_NODES = 600

@@ -3,9 +3,11 @@ package com.pureskip.k70
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.widget.EditText
 import android.widget.Toast
@@ -15,8 +17,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.pureskip.k70.databinding.ActivityMainBinding
 import com.pureskip.k70.engine.CustomRuleEngine
+import com.pureskip.k70.engine.UserRuleStore
 import com.pureskip.k70.service.AdSkipAccessibilityService
 import com.pureskip.k70.service.KeepAliveForegroundService
+import com.pureskip.k70.service.RuleCaptureOverlayService
+import com.pureskip.k70.ui.ScreenshotRuleActivity
 import com.pureskip.k70.util.HyperOsHelper
 import com.pureskip.k70.util.PrivacyPrefs
 
@@ -52,6 +57,28 @@ class MainActivity : AppCompatActivity() {
     private fun setupActions() {
         binding.btnAccessibility.setOnClickListener {
             HyperOsHelper.openAccessibilitySettings(this)
+        }
+
+        binding.btnStartCaptureOverlay.setOnClickListener {
+            if (!isAccessibilityServiceEnabled()) {
+                Toast.makeText(this, "请先开启无障碍服务", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "请先授予“显示在其他应用上层”权限", Toast.LENGTH_LONG).show()
+                HyperOsHelper.openOverlaySettings(this)
+                return@setOnClickListener
+            }
+            RuleCaptureOverlayService.start(this)
+            Toast.makeText(this, "悬浮采集球已开启，请切换到目标广告页点击“采集广告按钮”", Toast.LENGTH_LONG).show()
+        }
+
+        binding.btnScreenshotRule.setOnClickListener {
+            startActivity(Intent(this, ScreenshotRuleActivity::class.java))
+        }
+
+        binding.btnManageUserRules.setOnClickListener {
+            showManageUserRulesDialog()
         }
 
         binding.btnRestrictedSettings.setOnClickListener {
@@ -124,6 +151,8 @@ class MainActivity : AppCompatActivity() {
             binding.btnAccessibility.text = "前往开启无障碍服务"
         }
 
+        val userRules = UserRuleStore.getAll(this)
+        binding.tvUserRuleCount.text = "当前本机专属规则：${userRules.size} 条（全程本地采集，不存图、不上传）"
         binding.tvSkipCount.text = "本地已跳过广告：${PrivacyPrefs.getSkipCount(this)} 次"
         binding.switchEnabled.isChecked = PrivacyPrefs.isSkipEnabled(this)
         binding.switchCountEnabled.isChecked = PrivacyPrefs.isCountEnabled(this)
@@ -137,6 +166,25 @@ class MainActivity : AppCompatActivity() {
         return enabledServices.any {
             it.id == targetId || it.id == shortTargetId || it.id.endsWith(AdSkipAccessibilityService::class.java.simpleName)
         }
+    }
+
+    private fun showManageUserRulesDialog() {
+        val list = UserRuleStore.getAll(this)
+        if (list.isEmpty()) {
+            Toast.makeText(this, "暂无本机专属规则", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = list.map { it.describe() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("点击可删除对应规则")
+            .setItems(labels) { _, which ->
+                val target = list[which]
+                UserRuleStore.deleteRule(this, target.id)
+                refreshUi()
+                Toast.makeText(this, "已删除规则", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun showImportRulesDialog() {

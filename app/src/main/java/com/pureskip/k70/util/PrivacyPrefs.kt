@@ -11,6 +11,7 @@ object PrivacyPrefs {
     private const val KEY_KEEP_ALIVE = "keep_alive_fgs"
     private const val KEY_WHITELIST = "whitelist_packages"
     private const val KEY_USER_RULES = "user_custom_rules_json"
+    private const val KEY_USER_CAPTURED_RULES = "user_captured_ad_rules_json"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -62,5 +63,12 @@ object PrivacyPrefs {
 
     fun setUserRulesJson(context: Context, json: String) {
         prefs(context).edit().putString(KEY_USER_RULES, json).apply()
+    }
+
+    fun getCapturedRulesJson(context: Context): String =
+        prefs(context).getString(KEY_USER_CAPTURED_RULES, "[]") ?: "[]"
+
+    fun setCapturedRulesJson(context: Context, json: String) {
+        prefs(context).edit().putString(KEY_USER_CAPTURED_RULES, json).apply()
     }
 }
