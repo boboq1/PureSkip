@@ -23,19 +23,11 @@ object SkipRuleEngine {
         "com.android.dialer"
     )
 
-    private val SKIP_PATTERNS: List<Regex> = listOf(
-        Regex("^跳过$"),
-        Regex("^跳过广告$"),
-        Regex("^关闭广告$"),
-        Regex("^点击跳过$"),
-        Regex("^跳过\\s*[\\(（]?\\s*\\d{1,2}\\s*[s秒]?\\s*[\\)）]?$"),
-        Regex("^\\d{1,2}\\s*[s秒]?\\s*跳过$"),
-        Regex("^\\d{1,2}\\s*[s秒]\\s*后?跳过$"),
-        Regex("^(?i)skip(\\s*ad)?$"),
-        Regex("^(?i)skip\\s*\\d{1,2}s?$")
+    private val NEGATIVE_KEYWORDS: List<String> = listOf(
+        "跳过此步", "跳过引导", "跳过更新", "跳过登录", "跳过绑定", "暂不", "以后再说", "skip this"
     )
 
-    private const val MAX_TEXT_LENGTH = 12
+    private const val MAX_TEXT_LENGTH = 14
 
     fun isSkipText(rawText: CharSequence?): SkipMatchResult {
         if (rawText.isNullOrBlank()) return SkipMatchResult(false)
@@ -45,10 +37,12 @@ object SkipRuleEngine {
         if (normalized.isEmpty() || normalized.length > MAX_TEXT_LENGTH) {
             return SkipMatchResult(false)
         }
-        for (pattern in SKIP_PATTERNS) {
-            if (pattern.matches(normalized)) {
-                return SkipMatchResult(true, "regex")
-            }
+        val lower = normalized.lowercase()
+        for (neg in NEGATIVE_KEYWORDS) {
+            if (lower.contains(neg)) return SkipMatchResult(false)
+        }
+        if (normalized.contains("跳过") || normalized == "关闭广告" || lower == "skip" || lower.contains("skip ad")) {
+            return SkipMatchResult(true, "keyword")
         }
         return SkipMatchResult(false)
     }

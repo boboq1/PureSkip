@@ -1,4 +1,4 @@
-package com.pureskip.k70.service
+﻿package com.pureskip.k70.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -13,23 +13,13 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.pureskip.k70.engine.SkipRuleEngine
 import com.pureskip.k70.util.PrivacyPrefs
 
-/**
- * 核心无障碍服务：仅在进入非白名单应用后的开屏窗口期（前 6 秒）查找并点击“跳过”按钮。
- * 严格隐私保护：
- * 1. 跳过所有输入框（EditText）与密码框（isPassword）。
- * 2. 不读取、不缓存、不上传任何页面文本或包名历史。
- */
 class AdSkipAccessibilityService : AccessibilityService() {
 
     companion object {
-        // 仅在切换进入新应用后的前 6000ms 内检测开屏广告，大幅降低耗电与正文误触
-        private const val SPLASH_WINDOW_TIMEOUT_MS = 6000L
-        // 两次跳过点击之间的最小冷却时间
+        private const val SPLASH_WINDOW_TIMEOUT_MS = 8000L
         private const val CLICK_COOLDOWN_MS = 1000L
-        // 两次内容遍历之间的最小节流间隔（适配 120Hz 高刷屏，避免高负载）
-        private const val SCAN_THROTTLE_MS = 150L
-        // 单次 BFS 最大遍历节点数，防止复杂页面卡顿
-        private const val MAX_NODES_PER_SCAN = 150
+        private const val SCAN_THROTTLE_MS = 100L
+        private const val MAX_NODES_PER_SCAN = 500
     }
 
     private var activePackage: String = ""
@@ -53,27 +43,40 @@ class AdSkipAccessibilityService : AccessibilityService() {
         if (!PrivacyPrefs.isSkipEnabled(this)) return
 
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in SkipRuleEngine.SYSTEM_IGNORED_PACKAGES) return
-        if (pkg in PrivacyPrefs.getUserWhitelist(this)) return
-
         val now = SystemClock.elapsedRealtime()
 
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (pkg != activePackage) {
-                activePackage = pkg
-                packageEnterTimeMs = now
+        if (pkg in SkipRuleEngine.SYSTEM_IGNORED_PACKAGES) {
+            if (pkg == "com.miui.home" || pkg == "com.android.launcher") {
+                activePackage = ""
+                packageEnterTimeMs = 0L
             }
+            return
+        }
+        if (pkg in PrivacyPrefs.getUserWhitelist(this)) return
+
+        if (pkg != activePackage) {
+            activePackage = pkg
+            packageEnterTimeMs = now
         }
 
-        // 超出开屏窗口期后立即停止扫描，零多余开销
         if (now - packageEnterTimeMs > SPLASH_WINDOW_TIMEOUT_MS) return
         if (now - lastClickTimeMs < CLICK_COOLDOWN_MS) return
         if (now - lastScanTimeMs < SCAN_THROTTLE_MS) return
 
         lastScanTimeMs = now
 
-        val root = rootInActiveWindow ?: return
-        val skipNode = findSkipNode(root) ?: return
+        var skipNode: AccessibilityNodeInfo? = rootInActiveWindow?.let { findSkipNode(it) }
+        if (skipNode == null) {
+            val winList = windows
+            if (winList != null) {
+                for (i in winList.indices.reversed()) {
+                    val winRoot = winList[i].root ?: continue
+                    skipNode = findSkipNode(winRoot)
+                    if (skipNode != null) break
+                }
+            }
+        }
+        if (skipNode == null) return
 
         val clicked = performNodeClickOrTap(skipNode)
         if (clicked) {
@@ -83,7 +86,6 @@ class AdSkipAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // 无需处理
     }
 
     private fun updateScreenMetrics() {
@@ -112,7 +114,6 @@ class AdSkipAccessibilityService : AccessibilityService() {
             val node = queue.removeFirst()
             visited++
 
-            // 隐私保护：绝对跳过密码框与文本输入框
             val className = node.className?.toString().orEmpty()
             if (node.isPassword || className.contains("EditText", ignoreCase = true)) {
                 continue
@@ -167,7 +168,7 @@ class AdSkipAccessibilityService : AccessibilityService() {
             moveTo(rect.centerX().toFloat(), rect.centerY().toFloat())
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 50L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
             .build()
         return dispatchGesture(gesture, null, null)
     }
