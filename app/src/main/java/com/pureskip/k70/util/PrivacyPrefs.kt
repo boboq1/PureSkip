@@ -1,0 +1,61 @@
+package com.pureskip.k70.util
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * 纯本地配置存储，绝不上传或共享任何数据。
+ */
+object PrivacyPrefs {
+    private const val PREF_NAME = "pureskip_local_prefs"
+    private const val KEY_ENABLED = "skip_enabled"
+    private const val KEY_COUNT_ENABLED = "count_enabled"
+    private const val KEY_SKIP_COUNT = "skip_count"
+    private const val KEY_KEEP_ALIVE = "keep_alive_fgs"
+    private const val KEY_WHITELIST = "whitelist_packages"
+
+    private fun prefs(context: Context): SharedPreferences {
+        return context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun isSkipEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, true)
+
+    fun setSkipEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun isCountEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_COUNT_ENABLED, true)
+
+    fun setCountEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_COUNT_ENABLED, enabled).apply()
+    }
+
+    fun getSkipCount(context: Context): Long =
+        prefs(context).getLong(KEY_SKIP_COUNT, 0L)
+
+    fun incrementSkipCount(context: Context) {
+        if (!isCountEnabled(context)) return
+        val current = getSkipCount(context)
+        prefs(context).edit().putLong(KEY_SKIP_COUNT, current + 1L).apply()
+    }
+
+    fun resetSkipCount(context: Context) {
+        prefs(context).edit().putLong(KEY_SKIP_COUNT, 0L).apply()
+    }
+
+    fun isKeepAliveEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_KEEP_ALIVE, true)
+
+    fun setKeepAliveEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KEEP_ALIVE, enabled).apply()
+    }
+
+    fun getUserWhitelist(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_WHITELIST, emptySet()) ?: emptySet()
+
+    fun setUserWhitelist(context: Context, packages: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_WHITELIST, packages).apply()
+    }
+}

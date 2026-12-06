@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">纯净跳过</string>
+    <string name="accessibility_service_label">纯净跳过 · 开屏广告拦截</string>
+    <string name="accessibility_service_description">仅在应用启动开屏阶段本地识别“跳过”按钮并自动点击。无联网权限，不收集、不存储任何隐私或屏幕内容。</string>
+</resources>
